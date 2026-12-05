@@ -9,8 +9,20 @@ const CACHE = "stepwise-v1";
 // never goes stale; only the newest are kept.
 const MAX_ASSETS = 30;
 
+// The page and every file it loads are kept as soon as the helper starts,
+// since the first visit fetched them before it was running; without this,
+// opening offline right after installing would show a blank screen.
+async function keepThePage() {
+  const cache = await caches.open(CACHE);
+  const response = await fetch("./");
+  const page = await response.clone().text();
+  await cache.put(new URL("./", self.registration.scope).href, response);
+  const files = [...page.matchAll(/(?:src|href)="(\.\/assets\/[^"]+)"/g)].map((match) => match[1]);
+  await cache.addAll(files);
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add("./")));
+  event.waitUntil(keepThePage());
   void self.skipWaiting();
 });
 
