@@ -82,3 +82,37 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(url.pathname.includes("/assets/") ? keptOrFetched(request) : latestOrKept(request));
 });
+
+// The morning reminder, sent by the hourly job (reminders/send.ts) through
+// Firebase Cloud Messaging, which wraps what was sent in "data". A push must
+// always show something, or an iPhone stops delivering them.
+function readReminder(event) {
+  try {
+    const sent = event.data?.json() ?? {};
+    const fields = sent.data ?? sent.notification ?? {};
+    if (typeof fields.title === "string" && typeof fields.body === "string") {
+      return { title: fields.title, body: fields.body };
+    }
+  } catch {
+    // Not what the job sends: fall through to the plain reminder.
+  }
+  return { title: "StepWise", body: "Open StepWise to see today's steps." };
+}
+
+self.addEventListener("push", (event) => {
+  const { title, body } = readReminder(event);
+  event.waitUntil(
+    self.registration.showNotification(title, { body, icon: "./icons/icon-192.png", tag: "stepwise-reminder" }),
+  );
+});
+
+// Tapping the reminder opens StepWise, or brings it forward if it's open.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => client.url.startsWith(self.registration.scope));
+      return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+    }),
+  );
+});
