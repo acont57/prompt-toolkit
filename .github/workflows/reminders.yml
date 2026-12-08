@@ -1,0 +1,32 @@
+# Sends StepWise's morning reminders. Runs a few minutes past every hour
+# (GitHub may start it some minutes late), and can be run by hand from the
+# Actions tab, with "Send to every device now" to test.
+name: Morning reminders
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Send to every device now (a test)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node send.ts ${{ inputs.all && '--all' || '' }}
+        env:
+          BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
+          BOT_PASSWORD: ${{ secrets.BOT_PASSWORD }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
